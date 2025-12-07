@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         ChatGPT 聊天整理助手
 // @namespace    http://tampermonkey.net/
-// @version      1.0
+// @version      1.1
 // @description  在 ChatGPT 侧边栏批量删除对话（模拟人工点击），自行承担风险使用。
 // @match        https://chat.openai.com/*
 // @match        https://chatgpt.com/*
 // @grant        none
+// @license      MIT
 // ==/UserScript==
 
 (function () {
