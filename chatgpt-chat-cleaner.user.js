@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT 聊天整理助手
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  在 ChatGPT 侧边栏批量删除对话（模拟人工点击），自行承担风险使用。
 // @match        https://chat.openai.com/*
 // @match        https://chatgpt.com/*
@@ -591,6 +591,7 @@
     let currentItems = [];
     let filteredItems = [];
     let currentFilter = '';
+    let selectedIds = new Set();
 
     function setStatus(text) {
         const s = document.getElementById('cgpt-status');
@@ -622,7 +623,7 @@
 
             row.innerHTML = `
       <label class="cgpt-item-label">
-        <input type="checkbox" class="cgpt-item-checkbox" data-id="${it.id}">
+        <input type="checkbox" class="cgpt-item-checkbox" data-id="${it.id}" ${selectedIds.has(it.id) ? 'checked' : ''}>
         <span class="cgpt-item-title">[${idx + 1}] ${it.title}</span>
       </label>
     `;
@@ -1245,8 +1246,28 @@
         // 刷新时保留关键字过滤
         scanBtn.onclick = () => {
             const keyword = searchInput.value || '';
+
+            // 记录刷新前状态
+            const prevItems = currentItems.slice();
+            const prevSelected = new Set(selectedIds);
+
+            // 获取新列表
             currentItems = findConversationNodes();
             currentFilter = keyword;
+
+            // 判断新列表是否完全包含旧列表（仅新增或无变化）
+            const prevIds = new Set(prevItems.map(it => it.id));
+            const newIds = new Set(currentItems.map(it => it.id));
+            const oldFullyIncluded = Array.from(prevIds).every(id => newIds.has(id));
+
+            // 如果是增量/无变化，则保留原有选中；否则只保留仍存在的项
+            selectedIds = new Set(
+                Array.from(prevSelected).filter(id => newIds.has(id))
+            );
+            if (!oldFullyIncluded) {
+                // 当存在删除时，旧列表不再完全包含，选中集合已被裁剪为交集
+            }
+
             applyFilterAndRender();
         };
 
@@ -1261,6 +1282,7 @@
             setStatus('列表已清空。');
             selectToggle.checked = false;
             selectToggle.indeterminate = false;
+            selectedIds.clear();
             const resultDiv = document.getElementById('cgpt-result');
             if (resultDiv) {
                 resultDiv.textContent = '';
@@ -1277,6 +1299,12 @@
             const boxes = listDiv.querySelectorAll('.cgpt-item-checkbox:not(:disabled)');
             boxes.forEach(cb => {
                 cb.checked = selectToggle.checked;
+                const id = cb.dataset.id;
+                if (selectToggle.checked) {
+                    selectedIds.add(id);
+                } else {
+                    selectedIds.delete(id);
+                }
             });
         };
 
@@ -1302,6 +1330,12 @@
             } else {
                 selectToggle.checked = checkedCount === boxes.length;
                 selectToggle.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+            }
+            const id = e.target.dataset.id;
+            if (e.target.checked) {
+                selectedIds.add(id);
+            } else {
+                selectedIds.delete(id);
             }
         });
 
