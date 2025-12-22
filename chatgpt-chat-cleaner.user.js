@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT 聊天整理助手
 // @namespace    http://tampermonkey.net/
-// @version      1.2
+// @version      1.3
 // @description  在 ChatGPT 侧边栏批量删除对话（模拟人工点击），自行承担风险使用。
 // @match        https://chat.openai.com/*
 // @match        https://chatgpt.com/*
@@ -789,25 +789,42 @@
                 simulateRealClick(clickable);
                 await sleep(300);
 
+// 等待确认删除按钮出现（更宽松的选择器）
                 let confirmBtn = null;
-                for (let i = 0; i < 20; i++) {
+                for (let i = 0; i < 40; i++) {      // 最多等 4s
                     await sleep(100);
-                    const dialog = document.querySelector(
-                        'div[role="dialog"][data-modal-layer="content"][data-state="open"]'
-                    );
-                    if (!dialog) continue;
 
-                    confirmBtn = dialog.querySelector(
+                    // 1. 优先按 data-testid 找（你贴的 DOM 就是这个）
+                    confirmBtn = document.querySelector(
                         'button[data-testid="delete-conversation-confirm-button"]'
                     );
+
+                    // 2. 兜底：在所有 dialog / alertdialog 里按文案搜索
                     if (!confirmBtn) {
-                        confirmBtn = Array.from(dialog.querySelectorAll('button')).find(b => {
-                            const t = (b.textContent || '').trim();
-                            return /删除|Delete/i.test(t);
-                        });
+                        const dialogs = Array.from(
+                            document.querySelectorAll('div[role="dialog"], div[role="alertdialog"]')
+                        );
+                        for (const d of dialogs) {
+                            const btn = Array.from(d.querySelectorAll('button')).find(b => {
+                                const t = (b.textContent || '').trim();
+                                return /删除|Delete/i.test(t);
+                            });
+                            if (btn) {
+                                confirmBtn = btn;
+                                break;
+                            }
+                        }
                     }
+
                     if (confirmBtn) break;
                 }
+
+                if (!confirmBtn) {
+                    throw new Error('找不到确认删除按钮');
+                }
+
+                simulateRealClick(confirmBtn);
+
 
                 if (!confirmBtn) {
                     throw new Error('找不到确认删除按钮');
